@@ -14,7 +14,8 @@ public static partial class LinkFinder
     [GeneratedRegex(@"(?:https?://|www\.)[^\s<>""]+", RegexOptions.IgnoreCase)]
     private static partial Regex Url();
 
-    [GeneratedRegex(@"(!?)\[([^\]\n]*)\]\(([^)\s]+)\)")]
+    // The target may contain one level of balanced parentheses, as Wikipedia addresses do.
+    [GeneratedRegex(@"(!?)\[([^\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)")]
     private static partial Regex MarkdownLink();
 
     public static IReadOnlyList<TextSegment> Split(string text)
