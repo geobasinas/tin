@@ -57,7 +57,9 @@ public static class AttachmentStore
             if (Uri.TryCreate(target, UriKind.Absolute, out var uri)) return uri.IsFile ? uri.LocalPath : null;
             var root = Path.GetDirectoryName(Path.GetFullPath(notesPath))!;
             var full = Path.GetFullPath(Path.Combine(root, target.Replace('/', Path.DirectorySeparatorChar)));
-            return full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? full : null;
+            // A drive root already ends with a separator.
+            var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? full : null;
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
     }
