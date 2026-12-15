@@ -10,6 +10,11 @@ clipboard and a scratchpad in one panel.
   update address and press "Check now" in Settings.
 - The keyboard hook only looks at whether a key is Shift. It never records or stores other keys.
 - Password fields are never captured.
+- Files selected in File Explorer and copied images are captured too: they are copied into
+  `attachments\` next to the notes file and linked from the item (files over 100 MB and folders
+  are linked where they are).
+- Items can be pinned to the top of a list, and several items can be selected and copied, checked,
+  moved or deleted together.
 
 Design notes, mockups and the full keyboard map are in [docs/design/DESIGN.md](docs/design/DESIGN.md).
 
@@ -113,6 +118,10 @@ The customer pastes the key into Settings > About > Licence key.
   with a second line
   <!-- tin app="Google Chrome" title="Example Domain" url="https://example.com" at="2026-01-01T10:00:00+00:00" -->
 - [x] A finished item
+- [ ] A pinned item
+  <!-- tin pinned="true" -->
+- [ ] ![image](attachments/image-20260101-100000.png)
+- [ ] [report.pdf](attachments/report.pdf)
 
 ## Another list
 
@@ -121,4 +130,5 @@ The customer pastes the key into Settings > About > Licence key.
 
 Each `##` heading is a list. You can edit the file in any editor while Tin is running; changes are
 picked up and merged with anything changed in Tin at the same time. The last ten versions are kept
-in `backups\` next to the file (at most one every ten minutes).
+in `backups\` next to the file (at most one every ten minutes). Deleting an item does not delete
+its attachment file, so undo always works; remove unwanted files from `attachments\` yourself.

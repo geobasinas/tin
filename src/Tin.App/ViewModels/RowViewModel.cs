@@ -11,7 +11,8 @@ public sealed class RowViewModel(RowKind kind, Guid id) : Observable
 {
     private string _text = "";
     private string _source = "";
-    private bool _done, _editing, _hovered, _selected, _expanded;
+    private string? _imagePath;
+    private bool _done, _editing, _hovered, _selected, _expanded, _pinned;
     private int _count;
 
     public RowKind Kind { get; } = kind;
@@ -26,8 +27,17 @@ public sealed class RowViewModel(RowKind kind, Guid id) : Observable
     public bool Done
     {
         get => _done;
-        set { if (Set(ref _done, value)) { Raise(nameof(TextOpacity)); Raise(nameof(Decorations)); } }
+        set { if (Set(ref _done, value)) { Raise(nameof(TextOpacity)); Raise(nameof(Decorations)); Raise(nameof(ShowPin)); } }
     }
+
+    public bool Pinned { get => _pinned; set { if (Set(ref _pinned, value)) Raise(nameof(ShowPin)); } }
+
+    public bool ShowPin => _pinned && !_done;
+
+    /// <summary>File path of the item's first attached image, shown as a thumbnail.</summary>
+    public string? ImagePath { get => _imagePath; set { if (Set(ref _imagePath, value)) Raise(nameof(HasImage)); } }
+
+    public bool HasImage => _imagePath is not null;
 
     public string Source { get => _source; set { if (Set(ref _source, value)) Raise(nameof(ShowSource)); } }
 

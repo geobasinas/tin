@@ -39,6 +39,14 @@
                             TextTrimming="CharacterEllipsis"
                             TextWrapping="Wrap"
                             Visibility="{x:Bind IsNotEditing, Mode=OneWay}" />
+                        <Image
+                            MaxWidth="320"
+                            MaxHeight="160"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Attached image"
+                            Source="{x:Bind local:LinkText.ToImage(ImagePath), Mode=OneWay}"
+                            Stretch="Uniform"
+                            Visibility="{x:Bind HasImage, Mode=OneWay}" />
                         <TextBox
                             AcceptsReturn="True"
                             AutomationProperties.Name="Edit item"
@@ -54,12 +62,26 @@
                             TextTrimming="CharacterEllipsis"
                             Visibility="{x:Bind ShowSource, Mode=OneWay}" />
                     </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal">
+                    <FontIcon
+                        Height="28"
+                        Margin="0,0,4,0"
+                        AutomationProperties.Name="Pinned"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE718;"
+                        Visibility="{x:Bind ShowPin, Mode=OneWay}" />
                     <StackPanel
-                        Grid.Column="2"
-                        VerticalAlignment="Top"
                         IsHitTestVisible="{x:Bind ShowActions, Mode=OneWay}"
                         Opacity="{x:Bind ActionsOpacity, Mode=OneWay}"
                         Orientation="Horizontal">
+                        <Button
+                            AutomationProperties.Name="Pin"
+                            Click="OnRowPinClick"
+                            Content="&#xE718;"
+                            IsTabStop="False"
+                            Style="{StaticResource IconButtonStyle}"
+                            ToolTipService.ToolTip="Pin (Ctrl+P)" />
                         <Button
                             AutomationProperties.Name="Copy"
                             Click="OnRowCopyClick"
@@ -81,6 +103,7 @@
                             IsTabStop="False"
                             Style="{StaticResource IconButtonStyle}"
                             ToolTipService.ToolTip="Delete (Del)" />
+                    </StackPanel>
                     </StackPanel>
                 </Grid>
             </DataTemplate>
@@ -196,7 +219,7 @@
                 DragItemsStarting="OnDragItemsStarting"
                 ItemTemplateSelector="{StaticResource RowSelector}"
                 SelectionChanged="OnSelectionChanged"
-                SelectionMode="Single">
+                SelectionMode="Extended">
                 <ListView.ItemContainerStyle>
                     <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
                         <Setter Property="Padding" Value="12,0,6,0" />

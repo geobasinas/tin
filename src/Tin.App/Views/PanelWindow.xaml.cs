@@ -19,6 +19,9 @@ internal interface IPanelHost
 {
     bool RestoreFocusOnClose { get; }
     void OpenSettings();
+    /// <summary>Adds what is on the clipboard as an item: files or an image, and text too when asked.</summary>
+    Guid? AddClipboard(bool includeText);
+    string? ResolveAttachment(string target);
     Task PasteIntoPreviousAppAsync(string text, ForegroundApp? target);
 }
 
@@ -197,7 +200,9 @@ internal sealed partial class PanelWindow : Window
         var row = rows[index];
         List.SelectedItem = row;
         List.ScrollIntoView(row);
-        // The container may not exist until the list has laid out.
+        List.UpdateLayout();
+        (List.ContainerFromItem(row) as ListViewItem)?.Focus(FocusState.Keyboard);
+        // A row that was only just added gets its container a moment later.
         DispatcherQueue.TryEnqueue(() =>
         {
             if (ReferenceEquals(List.SelectedItem, row)) (List.ContainerFromItem(row) as ListViewItem)?.Focus(FocusState.Keyboard);
@@ -213,26 +218,65 @@ internal sealed partial class PanelWindow : Window
 
     // ---- Item actions -------------------------------------------------------------------
 
-    private void Toggle(RowViewModel row) => KeepSelectionAfter(() => _vm.Toggle(row.Id));
+    // Actions take a set of rows: the whole selection from the keyboard, or one row from its buttons.
 
-    private void Delete(RowViewModel row) => KeepSelectionAfter(() => _vm.Delete(row.Id));
+    private List<RowViewModel> SelectedItemRows() =>
+        [.. _vm.Rows.Where(r => r.Kind == RowKind.Item && List.SelectedItems.Contains(r))];
 
-    private void Copy(RowViewModel row)
+    /// <summary>A row's buttons act on the whole selection when that row is part of it.</summary>
+    private List<RowViewModel> RowsFor(RowViewModel row)
     {
-        if (_vm.Item(row.Id) is { } item) ClipboardSnapshot.SetText(item.Text.Replace("\n", "\r\n"));
+        var selected = SelectedItemRows();
+        return selected.Count > 1 && selected.Contains(row) ? selected : [row];
     }
 
-    private void PasteIntoPreviousApp(RowViewModel row)
+    private static Guid[] Ids(List<RowViewModel> rows) => [.. rows.Select(r => r.Id)];
+
+    private void Toggle(List<RowViewModel> rows) =>
+        KeepSelectionAfter(() => _vm.SetDone(Ids(rows), !rows.All(r => r.Done)));
+
+    private void Delete(List<RowViewModel> rows) => KeepSelectionAfter(() => _vm.Delete(Ids(rows)));
+
+    private void Pin(List<RowViewModel> rows)
     {
-        if (_vm.Item(row.Id) is not { } item) return;
+        var ids = Ids(rows);
+        _vm.SetPinned(ids, !rows.All(r => r.Pinned));
+        if (ids.Length == 1) SelectRow(IndexOf(ids[0]));
+    }
+
+    /// <summary>The rows' text in display order, joined into one block.</summary>
+    private string TextOf(List<RowViewModel> rows)
+    {
+        var texts = rows.Select(r => _vm.Item(r.Id)?.Text).OfType<string>().ToList();
+        var separator = texts.Any(t => t.Contains('\n')) ? "\n\n" : "\n";
+        return string.Join(separator, texts).Replace("\n", "\r\n");
+    }
+
+    private void Copy(List<RowViewModel> rows)
+    {
+        if (rows.Count > 0) ClipboardSnapshot.SetText(TextOf(rows));
+    }
+
+    private void PasteIntoPreviousApp(List<RowViewModel> rows)
+    {
+        if (rows.Count == 0) return;
+        var text = TextOf(rows);
         var target = _origin;
         HidePanel(restoreFocus: false);
-        _ = _host.PasteIntoPreviousAppAsync(item.Text.Replace("\n", "\r\n"), target);
+        _ = _host.PasteIntoPreviousAppAsync(text, target);
     }
 
+    /// <summary>Opens the item's first web link, or else its first attached file.</summary>
     private void OpenLink(RowViewModel row)
     {
         if (LinkFinder.FirstLink(row.Text) is { } link) _ = Launcher.LaunchUriAsync(link);
+        else if (LinkFinder.FirstAttachment(row.Text) is { } target && _host.ResolveAttachment(target) is { } path) LinkText.Open(path);
+    }
+
+    private void SelectAllItems()
+    {
+        List.SelectedItems.Clear();
+        foreach (var row in _vm.Rows.Where(r => r.Kind == RowKind.Item)) List.SelectedItems.Add(row);
     }
 
     private void Move(RowViewModel row, int direction)
@@ -241,15 +285,16 @@ internal sealed partial class PanelWindow : Window
         SelectRow(IndexOf(row.Id));
     }
 
-    private void ShowMoveToListMenu(RowViewModel row)
+    private void ShowMoveToListMenu(List<RowViewModel> rows)
     {
-        if (List.ContainerFromItem(row) is not FrameworkElement container) return;
+        if (rows.Count == 0 || List.ContainerFromItem(rows[0]) is not FrameworkElement container) return;
+        var ids = Ids(rows);
         var menu = new MenuFlyout();
         foreach (var list in _vm.Lists)
         {
             var target = list.Id;
-            var entry = new MenuFlyoutItem { Text = list.Name, IsEnabled = _vm.Item(row.Id) is not null && !list.Items.Any(i => i.Id == row.Id) };
-            entry.Click += (_, _) => KeepSelectionAfter(() => _vm.MoveToList(row.Id, target));
+            var entry = new MenuFlyoutItem { Text = list.Name, IsEnabled = !ids.All(id => list.Items.Any(i => i.Id == id)) };
+            entry.Click += (_, _) => KeepSelectionAfter(() => _vm.MoveToList(ids, target));
             menu.Items.Add(entry);
         }
         menu.ShowAt(container);
@@ -261,9 +306,10 @@ internal sealed partial class PanelWindow : Window
     private static RowViewModel? RowOf(object sender) => (sender as FrameworkElement)?.DataContext as RowViewModel;
 
     private void OnRowCheckClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) _vm.Toggle(row.Id); }
-    private void OnRowCopyClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) Copy(row); }
-    private void OnRowPasteClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) PasteIntoPreviousApp(row); }
-    private void OnRowDeleteClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) _vm.Delete(row.Id); }
+    private void OnRowCopyClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) Copy(RowsFor(row)); }
+    private void OnRowPasteClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) PasteIntoPreviousApp(RowsFor(row)); }
+    private void OnRowDeleteClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) _vm.Delete(Ids(RowsFor(row))); }
+    private void OnRowPinClick(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } row) Pin(RowsFor(row)); }
     private void OnRowPointerEntered(object sender, PointerRoutedEventArgs e) { if (RowOf(sender) is { } row) row.IsHovered = true; }
     private void OnRowPointerExited(object sender, PointerRoutedEventArgs e) { if (RowOf(sender) is { } row) row.IsHovered = false; }
     private void OnRowDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) { if (RowOf(sender) is { } row) BeginEdit(row); }
@@ -419,7 +465,7 @@ internal sealed partial class PanelWindow : Window
         var index = _vm.Rows.IndexOf(row);
         if (index >= 0)
         {
-            var position = _vm.Rows.Take(index).Count(r => r.Kind == RowKind.Item && r.Done == row.Done);
+            var position = _vm.Rows.Take(index).Count(r => r.Kind == RowKind.Item && r.Done == row.Done && (row.Done || r.Pinned == row.Pinned));
             _vm.MoveTo(row.Id, position);
         }
         _vm.Refresh(); // also puts the row back if it was dropped somewhere it cannot live
@@ -501,6 +547,9 @@ internal sealed partial class PanelWindow : Window
 
         if (inNewItem)
         {
+            // Pasting files or an image (there is no text to paste) adds them as an item.
+            if (key == VirtualKey.V && ctrl && !shift && string.IsNullOrEmpty(ClipboardSnapshot.ReadText()))
+                return _host.AddClipboard(includeText: false) is not null;
             if (key == VirtualKey.Enter && !shift)
             {
                 if (!string.IsNullOrWhiteSpace(NewItemBox.Text)) _vm.Add(NewItemBox.Text);
@@ -537,7 +586,17 @@ internal sealed partial class PanelWindow : Window
         if (SelectedRow is not { } selected || VisualTree.FindAncestor<ListView>(FocusManager.GetFocusedElement(Root.XamlRoot) as DependencyObject) is null)
             return false;
 
-        if (selected.Kind == RowKind.DoneHeader)
+        var rows = SelectedItemRows();
+        var single = List.SelectedItems.Count == 1;
+
+        if (key == VirtualKey.A && ctrl) { SelectAllItems(); return true; }
+        if (key == VirtualKey.V && ctrl && !shift)
+        {
+            if (_host.AddClipboard(includeText: true) is { } added) SelectRow(IndexOf(added));
+            return true;
+        }
+
+        if (selected.Kind == RowKind.DoneHeader && single)
         {
             switch (key)
             {
@@ -549,25 +608,27 @@ internal sealed partial class PanelWindow : Window
             return false;
         }
 
+        if (rows.Count == 0) return false;
         switch (key)
         {
             case VirtualKey.Enter when ctrl:
             case VirtualKey.Space when !ctrl:
-                Toggle(selected);
+                Toggle(rows);
                 return true;
             case VirtualKey.Enter:
                 List.SelectedItem = null;
                 NewItemBox.Focus(FocusState.Keyboard);
                 return true;
-            case VirtualKey.F2: BeginEdit(selected); return true;
-            case VirtualKey.Delete when !ctrl: Delete(selected); return true;
-            case VirtualKey.C when ctrl && !shift: Copy(selected); return true;
-            case VirtualKey.V when ctrl && shift: PasteIntoPreviousApp(selected); return true;
-            case VirtualKey.M when ctrl: ShowMoveToListMenu(selected); return true;
-            case VirtualKey.O when ctrl: OpenLink(selected); return true;
-            case VirtualKey.Up when alt: Move(selected, -1); return true;
-            case VirtualKey.Down when alt: Move(selected, 1); return true;
-            case VirtualKey.Up when List.SelectedIndex == 0:
+            case VirtualKey.F2 when single: BeginEdit(rows[0]); return true;
+            case VirtualKey.Delete when !ctrl: Delete(rows); return true;
+            case VirtualKey.C when ctrl && !shift: Copy(rows); return true;
+            case VirtualKey.V when ctrl && shift: PasteIntoPreviousApp(rows); return true;
+            case VirtualKey.P when ctrl: Pin(rows); return true;
+            case VirtualKey.M when ctrl: ShowMoveToListMenu(rows); return true;
+            case VirtualKey.O when ctrl: OpenLink(rows[0]); return true;
+            case VirtualKey.Up when alt && single: Move(rows[0], -1); return true;
+            case VirtualKey.Down when alt && single: Move(rows[0], 1); return true;
+            case VirtualKey.Up when !shift && single && List.SelectedIndex == 0:
                 List.SelectedItem = null;
                 (_mode == HeaderMode.List ? NewItemBox : HeaderBox).Focus(FocusState.Keyboard);
                 return true;

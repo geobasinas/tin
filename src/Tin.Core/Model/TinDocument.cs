@@ -8,10 +8,10 @@ public sealed record ItemSource(string? App, string? Title, string? Url, DateTim
     public bool IsEmpty => App is null && Title is null && Url is null && CapturedAt is null;
 }
 
-public sealed record TinItem(Guid Id, string Text, bool Done, ItemSource? Source = null)
+public sealed record TinItem(Guid Id, string Text, bool Done, ItemSource? Source = null, bool Pinned = false)
 {
-    public static TinItem Create(string text, bool done = false, ItemSource? source = null) =>
-        new(Guid.NewGuid(), NormalizeText(text), done, source);
+    public static TinItem Create(string text, bool done = false, ItemSource? source = null, bool pinned = false) =>
+        new(Guid.NewGuid(), NormalizeText(text), done, source, pinned);
 
     /// <summary>Unifies line endings and drops leading blank lines and trailing whitespace.</summary>
     public static string NormalizeText(string text)
@@ -33,7 +33,8 @@ public sealed record TinList(Guid Id, string Name, ImmutableList<TinItem> Items)
     public static TinList Create(string name, IEnumerable<TinItem>? items = null) =>
         new(Guid.NewGuid(), name, items?.ToImmutableList() ?? ImmutableList<TinItem>.Empty);
 
-    public IEnumerable<TinItem> Active => Items.Where(i => !i.Done);
+    /// <summary>Unchecked items in display order: pinned ones first, otherwise file order.</summary>
+    public IEnumerable<TinItem> Active => Items.Where(i => !i.Done).OrderByDescending(i => i.Pinned);
     public IEnumerable<TinItem> Completed => Items.Where(i => i.Done);
 }
 

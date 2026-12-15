@@ -65,7 +65,7 @@ public sealed class DocumentEditor(TinDocument document)
         var index = list.Items.IndexOf(item);
         var step = Math.Sign(direction);
         var other = index + step;
-        while (other >= 0 && other < list.Items.Count && list.Items[other].Done != item.Done) other += step;
+        while (other >= 0 && other < list.Items.Count && !SameSection(list.Items[other], item)) other += step;
         if (step == 0 || other < 0 || other >= list.Items.Count) return false;
         Apply(Document.ReplaceList(list with { Items = list.Items.RemoveAt(index).Insert(other, item) }));
         return true;
@@ -76,7 +76,7 @@ public sealed class DocumentEditor(TinDocument document)
     {
         if (Document.FindItem(itemId) is not var (list, item)) return false;
         var without = list.Items.Remove(item);
-        var peers = without.Where(i => i.Done == item.Done).ToList();
+        var peers = without.Where(i => SameSection(i, item)).ToList();
         position = Math.Clamp(position, 0, peers.Count);
         var insertAt = position < peers.Count ? without.IndexOf(peers[position])
             : peers.Count > 0 ? without.IndexOf(peers[^1]) + 1
@@ -95,6 +95,63 @@ public sealed class DocumentEditor(TinDocument document)
         Apply(next.ReplaceList(target with { Items = target.Items.Insert(0, item) }));
         return true;
     }
+
+    public bool TogglePinned(Guid itemId) => UpdateItems([itemId], i => i with { Pinned = !i.Pinned }) > 0;
+
+    // The methods below change several items as one undo step.
+
+    public int SetPinned(IReadOnlyCollection<Guid> itemIds, bool pinned) => UpdateItems(itemIds, i => i with { Pinned = pinned });
+
+    public int SetDone(IReadOnlyCollection<Guid> itemIds, bool done) => UpdateItems(itemIds, i => i with { Done = done });
+
+    public int DeleteItems(IReadOnlyCollection<Guid> itemIds) => UpdateItems(itemIds, _ => null);
+
+    public int MoveItemsToList(IReadOnlyCollection<Guid> itemIds, Guid targetListId)
+    {
+        if (Document.FindList(targetListId) is null) return 0;
+        var ids = itemIds.ToHashSet();
+        var moving = new List<TinItem>();
+        var next = Document;
+        foreach (var list in Document.Lists)
+        {
+            if (list.Id == targetListId) continue;
+            var taken = list.Items.Where(i => ids.Contains(i.Id)).ToList();
+            if (taken.Count == 0) continue;
+            moving.AddRange(taken);
+            next = next.ReplaceList(list with { Items = list.Items.RemoveRange(taken) });
+        }
+        if (moving.Count == 0) return 0;
+        var target = next.FindList(targetListId)!;
+        Apply(next.ReplaceList(target with { Items = target.Items.InsertRange(0, moving) }));
+        return moving.Count;
+    }
+
+    /// <summary>Applies <paramref name="change"/> to each listed item; returning null deletes the item.</summary>
+    private int UpdateItems(IReadOnlyCollection<Guid> itemIds, Func<TinItem, TinItem?> change)
+    {
+        var ids = itemIds.ToHashSet();
+        var changed = 0;
+        var next = Document;
+        foreach (var list in Document.Lists)
+        {
+            var items = list.Items.ToBuilder();
+            var before = changed;
+            for (var i = items.Count - 1; i >= 0; i--)
+            {
+                if (!ids.Contains(items[i].Id)) continue;
+                var updated = change(items[i]);
+                if (updated is null) items.RemoveAt(i);
+                else if (updated != items[i]) items[i] = updated;
+                else continue;
+                changed++;
+            }
+            if (changed != before) next = next.ReplaceList(list with { Items = items.ToImmutable() });
+        }
+        if (changed > 0) Apply(next);
+        return changed;
+    }
+
+    private static bool SameSection(TinItem a, TinItem b) => a.Done == b.Done && (a.Done || a.Pinned == b.Pinned);
 
     public int ClearDone(Guid listId)
     {

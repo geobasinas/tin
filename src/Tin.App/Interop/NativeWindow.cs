@@ -56,10 +56,18 @@ internal static class NativeWindow
         var foreground = PInvoke.GetForegroundWindow();
         var foregroundThread = foreground.IsNull ? 0 : PInvoke.GetWindowThreadProcessId(foreground);
         var thisThread = PInvoke.GetCurrentThreadId();
-        if (foregroundThread == 0 || foregroundThread == thisThread) return PInvoke.SetForegroundWindow(window);
-        PInvoke.AttachThreadInput(thisThread, foregroundThread, true);
-        try { return PInvoke.SetForegroundWindow(window); }
-        finally { PInvoke.AttachThreadInput(thisThread, foregroundThread, false); }
+        if (foregroundThread != 0 && foregroundThread != thisThread)
+        {
+            PInvoke.AttachThreadInput(thisThread, foregroundThread, true);
+            try { PInvoke.SetForegroundWindow(window); }
+            finally { PInvoke.AttachThreadInput(thisThread, foregroundThread, false); }
+            if (PInvoke.GetForegroundWindow() == window) return true;
+        }
+
+        // Last resort, for when no window is in the foreground at all (for example on the bare desktop):
+        // Windows grants the right to take focus to the process that sent the most recent input.
+        InputSender.TapAlt();
+        return PInvoke.SetForegroundWindow(window) && PInvoke.GetForegroundWindow() == window;
     }
 
     /// <summary>True when the focused control is a classic Win32 password box.</summary>

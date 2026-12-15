@@ -101,6 +101,8 @@ internal sealed class PanelViewModel : Observable
         {
             r.Text = item.Text;
             r.Done = item.Done;
+            r.Pinned = item.Pinned;
+            r.ImagePath = Views.LinkText.FirstImagePath(item.Text);
             r.Source = RowViewModel.FormatSource(item.Source);
         });
 
@@ -123,6 +125,13 @@ internal sealed class PanelViewModel : Observable
     public void MoveTo(Guid id, int position) => Editor.MoveItemTo(id, position);
     public void MoveToList(Guid id, Guid listId) => Editor.MoveItemToList(id, listId);
     public void ClearDone() => Editor.ClearDone(_currentListId);
+    public void TogglePinned(Guid id) => Editor.TogglePinned(id);
+
+    // Several selected items at once; each call is one undo step.
+    public void SetDone(IReadOnlyCollection<Guid> ids, bool done) => Editor.SetDone(ids, done);
+    public void SetPinned(IReadOnlyCollection<Guid> ids, bool pinned) => Editor.SetPinned(ids, pinned);
+    public void Delete(IReadOnlyCollection<Guid> ids) => Editor.DeleteItems(ids);
+    public void MoveToList(IReadOnlyCollection<Guid> ids, Guid listId) => Editor.MoveItemsToList(ids, listId);
     public void Undo() => Editor.Undo();
     public void Redo() => Editor.Redo();
     public void SetSourceUrl(Guid id, string url) => Editor.SetSourceUrl(id, url);

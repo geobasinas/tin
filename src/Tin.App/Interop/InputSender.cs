@@ -14,6 +14,12 @@ internal static class InputSender
 
     public static void SendPaste() => SendChord(VIRTUAL_KEY.VK_CONTROL, VIRTUAL_KEY.VK_V);
 
+    public static void TapAlt()
+    {
+        ReadOnlySpan<INPUT> inputs = [Key(VIRTUAL_KEY.VK_MENU, false), Key(VIRTUAL_KEY.VK_MENU, true)];
+        PInvoke.SendInput(inputs, Unsafe.SizeOf<INPUT>());
+    }
+
     private static void SendChord(VIRTUAL_KEY modifier, VIRTUAL_KEY key)
     {
         ReadOnlySpan<INPUT> inputs = [Key(modifier, false), Key(key, false), Key(key, true), Key(modifier, true)];

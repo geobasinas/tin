@@ -39,7 +39,7 @@ public static partial class MarkdownSerializer
                     if (lines[i].Length > 0) sb.Append(Indent).Append(lines[i]);
                     sb.Append('\n');
                 }
-                var meta = FormatMeta(item.Source);
+                var meta = FormatMeta(item.Source, item.Pinned);
                 // An item whose own last line looks like metadata gets an empty marker so it reads back as text.
                 if (meta is null && lines.Length > 1 && MetaLine().IsMatch(lines[^1])) meta = "<!-- tin -->";
                 if (meta is not null) sb.Append(Indent).Append(meta).Append('\n');
@@ -70,16 +70,17 @@ public static partial class MarkdownSerializer
         {
             if (itemLines is null) return;
             ItemSource? source = null;
+            var pinned = false;
             if (itemLines.Count > 1 && MetaLine().Match(itemLines[^1]) is { Success: true } m)
             {
-                source = ParseMeta(m.Groups[1].Value);
+                (source, pinned) = ParseMeta(m.Groups[1].Value);
                 itemLines.RemoveAt(itemLines.Count - 1);
             }
             var text = TinItem.NormalizeText(string.Join('\n', itemLines));
             if (text.Length > 0)
             {
                 current ??= ListNamed(TinDocument.DefaultListName);
-                current.Add(new TinItem(Guid.NewGuid(), text, itemDone, source));
+                current.Add(new TinItem(Guid.NewGuid(), text, itemDone, source, pinned));
             }
             itemLines = null;
         }
@@ -134,10 +135,12 @@ public static partial class MarkdownSerializer
     public static string CleanName(string name) =>
         string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    private static string? FormatMeta(ItemSource? source)
+    private static string? FormatMeta(ItemSource? source, bool pinned)
     {
-        if (source is null || source.IsEmpty) return null;
+        if ((source is null || source.IsEmpty) && !pinned) return null;
         var sb = new StringBuilder("<!-- tin");
+        if (pinned) sb.Append(" pinned=\"true\"");
+        source ??= new ItemSource(null, null, null, null);
         void Add(string key, string? value)
         {
             if (!string.IsNullOrEmpty(value)) sb.Append(' ').Append(key).Append("=\"").Append(Encode(value)).Append('"');
@@ -149,9 +152,10 @@ public static partial class MarkdownSerializer
         return sb.Append(" -->").ToString();
     }
 
-    private static ItemSource? ParseMeta(string attributes)
+    private static (ItemSource? Source, bool Pinned) ParseMeta(string attributes)
     {
         string? app = null, title = null, url = null;
+        var pinned = false;
         DateTimeOffset? at = null;
         foreach (Match m in MetaAttribute().Matches(attributes))
         {
@@ -161,13 +165,14 @@ public static partial class MarkdownSerializer
                 case "app": app = value; break;
                 case "title": title = value; break;
                 case "url": url = value; break;
+                case "pinned": pinned = value == "true"; break;
                 case "at":
                     if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) at = parsed;
                     break;
             }
         }
         var source = new ItemSource(app, title, url, at);
-        return source.IsEmpty ? null : source;
+        return (source.IsEmpty ? null : source, pinned);
     }
 
     private static string Encode(string value) => value

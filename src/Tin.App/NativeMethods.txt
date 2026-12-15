@@ -93,3 +93,5 @@ VIRTUAL_KEY
 KBDLLHOOKSTRUCT_FLAGS
 ES_PASSWORD
 DwmSetWindowAttribute
+RegisterClipboardFormat
+IsClipboardFormatAvailable

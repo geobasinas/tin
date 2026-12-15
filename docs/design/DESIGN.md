@@ -47,6 +47,8 @@ so Ctrl+Z or Delete removes it at once.
 - Checked: checked checkbox, dimmed strikethrough text; lives in Done.
 - Multi-line: wraps and keeps line breaks; long items are capped at 8 lines until selected.
 - Links are standard hyperlinks and open in the default browser.
+- Pinned: a small pin glyph on the right; pinned items sort above the others.
+- With an attached image: a thumbnail under the text. Attached files are links that open the file.
 
 ### Empty state
 "Nothing here yet" under the new-item box ("No results" while searching).
@@ -113,7 +115,12 @@ new item, items. High-contrast themes work because only theme resources are used
 | Item selected | Delete | Delete |
 | Item selected | Alt+Up / Alt+Down | Move up / down |
 | Item selected | Ctrl+M | Move to another list |
-| Item selected | Ctrl+O | Open the first link |
+| Item selected | Ctrl+P | Pin / unpin (pinned items stay at the top) |
+| Item selected | Shift+Up / Shift+Down, Ctrl+A | Select several items / all items |
+| Several selected | Space, Delete, Ctrl+C, Ctrl+Shift+V, Ctrl+P, Ctrl+M | Act on all selected items; copy joins them into one block |
+| Item selected | Ctrl+V | Add the clipboard (text, files or image) as a new item |
+| New item | Ctrl+V with files or an image copied | Add them as an item |
+| Item selected | Ctrl+O | Open the first link or attached file |
 | Done header | Enter / Space, Left / Right | Expand / collapse |
 | Panel | Ctrl+Shift+Delete | Clear done items |
 | Tray icon | Enter / click | Open Tin |

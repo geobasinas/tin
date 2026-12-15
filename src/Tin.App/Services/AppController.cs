@@ -37,6 +37,7 @@ internal sealed class AppController : IPanelHost, IDisposable
         _capture = new CaptureService(_uia);
         _notes = new NotesService(AppPaths.NotesFile(Settings), _dispatcher);
         _panelViewModel = new PanelViewModel(_notes, Settings, SaveSettings);
+        LinkText.ResolveAttachment = _notes.ResolveAttachment;
         _panel = new PanelWindow(_panelViewModel, _notes, this);
 
         ClipboardSnapshot.Owner = _panel.Handle();
@@ -92,7 +93,7 @@ internal sealed class AppController : IPanelHost, IDisposable
 
         Guid? captured = null;
         // An administrator window cannot be read or sent keys by a normal app, so just open the panel.
-        if (origin is { IsElevated: false } && _capture.ReadSelection(origin) is { } text)
+        if (origin is { IsElevated: false } && _capture.ReadSelection(origin) is { } content && _notes.ToItemText(content) is { } text)
         {
             var source = Settings.CaptureSourceDetails ? new ItemSource(Clean(origin.AppName), Clean(origin.Title), null, DateTimeOffset.Now) : null;
             captured = _panelViewModel.Capture(text, source);
@@ -108,6 +109,14 @@ internal sealed class AppController : IPanelHost, IDisposable
         var url = await _uia.ReadBrowserUrlAsync(browser.Window, TimeSpan.FromSeconds(1.5));
         if (url is not null) _dispatcher.TryEnqueue(() => _panelViewModel.SetSourceUrl(itemId, url));
     }
+
+    public Guid? AddClipboard(bool includeText)
+    {
+        var content = CapturedContent.FromClipboard(includeText);
+        return content.IsEmpty || _notes.ToItemText(content) is not { } text ? null : _panelViewModel.Add(text);
+    }
+
+    public string? ResolveAttachment(string target) => _notes.ResolveAttachment(target);
 
     public async Task PasteIntoPreviousAppAsync(string text, ForegroundApp? target)
     {
