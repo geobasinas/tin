@@ -36,8 +36,8 @@ internal sealed class AppController : IPanelHost, IDisposable
         Settings = _settingsStore.Load();
         _capture = new CaptureService(_uia);
         _notes = new NotesService(AppPaths.NotesFile(Settings), _dispatcher);
+        LinkText.ResolveAttachment = _notes.ResolveAttachment; // rows need it to find their thumbnails
         _panelViewModel = new PanelViewModel(_notes, Settings, SaveSettings);
-        LinkText.ResolveAttachment = _notes.ResolveAttachment;
         _panel = new PanelWindow(_panelViewModel, _notes, this);
 
         ClipboardSnapshot.Owner = _panel.Handle();
