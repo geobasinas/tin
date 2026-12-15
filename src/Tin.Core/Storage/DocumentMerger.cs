@@ -66,7 +66,10 @@ public static class DocumentMerger
             var known = unusedMine.FindIndex(i => K(i) == K(item));
             if (known >= 0)
             {
-                merged.Add(item with { Id = unusedMine[known].Id, Source = item.Source ?? unusedMine[known].Source });
+                var my = unusedMine[known];
+                // Pinning does not change an item's key, so a pin or unpin made in Tin is carried over here.
+                var pinnedInTin = baseItems.Find(b => K(b) == K(item)) is { } old && old.Pinned != my.Pinned;
+                merged.Add(item with { Id = my.Id, Source = item.Source ?? my.Source, Pinned = pinnedInTin ? my.Pinned : item.Pinned });
                 unusedMine.RemoveAt(known);
             }
             else merged.Add(item);
