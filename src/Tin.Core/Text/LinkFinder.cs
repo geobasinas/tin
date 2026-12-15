@@ -4,7 +4,8 @@ namespace Tin.Core.Text;
 
 /// <summary>
 /// A run of item text. <see cref="Link"/> is set for a web address. <see cref="Attachment"/> is set
-/// for a Markdown link to a file ("[name](attachments/x.pdf)") or image ("![name](attachments/x.png)").
+/// for a Markdown link to a file ("[name](attachments/x.pdf)") or image ("![name](attachments/x.png)"),
+/// and holds the link target exactly as written.
 /// </summary>
 public readonly record struct TextSegment(string Text, Uri? Link, string? Attachment = null, bool IsImage = false);
 
@@ -29,7 +30,7 @@ public static partial class LinkFinder
             if (Uri.TryCreate(target, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
                 segments.Add(new TextSegment(label.Length > 0 ? label : target, uri));
             else
-                segments.Add(new TextSegment(label.Length > 0 ? label : target, null, Uri.UnescapeDataString(target), image));
+                segments.Add(new TextSegment(label.Length > 0 ? label : target, null, target, image));
             position = match.Index + match.Length;
         }
         if (position < text.Length) SplitUrls(text[position..], segments);
