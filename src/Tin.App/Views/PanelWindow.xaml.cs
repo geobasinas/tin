@@ -287,7 +287,9 @@ internal sealed partial class PanelWindow : Window
 
     private void ShowMoveToListMenu(List<RowViewModel> rows)
     {
-        if (rows.Count == 0 || List.ContainerFromItem(rows[0]) is not FrameworkElement container) return;
+        if (rows.Count == 0) return;
+        // Selected rows scrolled out of view have no container; anchor to one that does, or to the list.
+        var container = rows.Select(r => List.ContainerFromItem(r)).OfType<FrameworkElement>().FirstOrDefault() ?? List;
         var ids = Ids(rows);
         var menu = new MenuFlyout();
         foreach (var list in _vm.Lists)
