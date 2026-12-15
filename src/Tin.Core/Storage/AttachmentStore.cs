@@ -59,7 +59,7 @@ public static class AttachmentStore
             var relative = Uri.UnescapeDataString(target).Replace('/', Path.DirectorySeparatorChar);
             var full = Path.GetFullPath(Path.Combine(root, relative));
             // A drive root already ends with a separator.
-            var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            var prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
             return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? full : null;
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
