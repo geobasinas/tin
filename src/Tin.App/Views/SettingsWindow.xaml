@@ -1,0 +1,229 @@
+<Window
+    x:Class="Tin.Views.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Tin Settings">
+
+    <Grid x:Name="Root">
+        <Border x:Name="FallbackBackground" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed" />
+        <ScrollViewer>
+            <StackPanel MaxWidth="640" Padding="24,8,24,24" Spacing="4">
+                <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{StaticResource SubtitleTextBlockStyle}" Text="Settings" />
+
+                <TextBlock Style="{StaticResource SettingGroupStyle}" Text="Capture" />
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Trigger" />
+                    <ComboBox
+                        x:Name="TriggerBox"
+                        MinWidth="180"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Trigger"
+                        SelectionChanged="OnTriggerChanged">
+                        <ComboBoxItem Content="Double Shift" />
+                        <ComboBoxItem Content="Hotkey" />
+                        <ComboBoxItem Content="Both" />
+                    </ComboBox>
+                </Grid>
+                <Grid x:Name="IntervalRow" Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Double-press time" />
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="12">
+                        <TextBlock x:Name="IntervalText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Slider
+                            x:Name="IntervalSlider"
+                            Width="180"
+                            AutomationProperties.Name="Double-press time in milliseconds"
+                            Maximum="800"
+                            Minimum="150"
+                            StepFrequency="50"
+                            ValueChanged="OnIntervalChanged" />
+                    </StackPanel>
+                </Grid>
+                <Grid x:Name="HotkeyRow" Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Hotkey" />
+                    <Button
+                        x:Name="HotkeyButton"
+                        MinWidth="180"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Hotkey"
+                        Click="OnHotkeyClick"
+                        LostFocus="OnHotkeyLostFocus"
+                        PreviewKeyDown="OnHotkeyKeyDown" />
+                </Grid>
+                <InfoBar
+                    x:Name="HotkeyError"
+                    IsClosable="False"
+                    IsOpen="False"
+                    Message="Another app already uses this hotkey."
+                    Severity="Warning" />
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Save source app, window title and time" />
+                    <ToggleSwitch
+                        x:Name="SourceSwitch"
+                        MinWidth="0"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Save source app, window title and time"
+                        Toggled="OnSourceToggled" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Pause capture" />
+                    <ToggleSwitch
+                        x:Name="PauseSwitch"
+                        MinWidth="0"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Pause capture"
+                        Toggled="OnPauseToggled" />
+                </Grid>
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="True"
+                    Message="The trigger can't work while an administrator window is focused, because Windows blocks it. Use the tray icon there. Tin never needs to run as administrator."
+                    Severity="Informational" />
+
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" Text="Ignored apps" />
+                    <ComboBox
+                        x:Name="IgnoreBox"
+                        Grid.Column="1"
+                        Width="200"
+                        AutomationProperties.Name="App to ignore"
+                        DropDownOpened="OnIgnoreDropDownOpened"
+                        IsEditable="True"
+                        PlaceholderText="app.exe"
+                        TextSubmitted="OnIgnoreSubmitted" />
+                    <Button
+                        Grid.Column="2"
+                        AutomationProperties.Name="Add ignored app"
+                        Click="OnIgnoreAddClick"
+                        Content="Add" />
+                    <StackPanel
+                        x:Name="IgnoredList"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="3"
+                        Margin="0,8,0,0" />
+                </Grid>
+
+                <TextBlock Style="{StaticResource SettingGroupStyle}" Text="Behaviour" />
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Return focus to the previous app on close" />
+                    <ToggleSwitch
+                        x:Name="FocusSwitch"
+                        MinWidth="0"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Return focus to the previous app on close"
+                        Toggled="OnFocusToggled" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Start Tin when I sign in" />
+                    <ToggleSwitch
+                        x:Name="StartupSwitch"
+                        MinWidth="0"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Start Tin when I sign in"
+                        Toggled="OnStartupToggled" />
+                </Grid>
+
+                <TextBlock Style="{StaticResource SettingGroupStyle}" Text="Storage" />
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Notes file" />
+                        <TextBlock
+                            x:Name="NotesPathText"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            IsTextSelectionEnabled="True"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Change notes folder"
+                        Click="OnChangeLocationClick"
+                        Content="Change…" />
+                    <Button
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Show notes file in File Explorer"
+                        Click="OnOpenFolderClick"
+                        Content="Open folder" />
+                </Grid>
+                <InfoBar x:Name="StorageError" IsClosable="True" IsOpen="False" Severity="Error" />
+
+                <TextBlock Style="{StaticResource SettingGroupStyle}" Text="Appearance" />
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <TextBlock VerticalAlignment="Center" Text="Theme" />
+                    <ComboBox
+                        x:Name="ThemeBox"
+                        MinWidth="180"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Theme"
+                        SelectionChanged="OnThemeChanged">
+                        <ComboBoxItem Content="Use system setting" />
+                        <ComboBoxItem Content="Light" />
+                        <ComboBoxItem Content="Dark" />
+                    </ComboBox>
+                </Grid>
+
+                <TextBlock Style="{StaticResource SettingGroupStyle}" Text="About" />
+                <Grid x:Name="UpdateRow" Style="{StaticResource SettingRowStyle}">
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                        <TextBlock x:Name="UpdateText" VerticalAlignment="Center" Text="Updates" />
+                        <HyperlinkButton x:Name="UpdateLink" Content="Download" Visibility="Collapsed" />
+                    </StackPanel>
+                    <Button
+                        x:Name="UpdateButton"
+                        HorizontalAlignment="Right"
+                        Click="OnCheckUpdateClick"
+                        Content="Check now" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRowStyle}">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock x:Name="VersionText" />
+                        <TextBlock
+                            x:Name="LicenceText"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right" Content="Licence key…">
+                        <Button.Flyout>
+                            <Flyout x:Name="LicenceFlyout">
+                                <StackPanel Width="320" Spacing="8">
+                                    <TextBox
+                                        x:Name="LicenceBox"
+                                        Height="96"
+                                        AcceptsReturn="True"
+                                        AutomationProperties.Name="Licence key"
+                                        PlaceholderText="TIN-…"
+                                        TextWrapping="Wrap" />
+                                    <TextBlock
+                                        x:Name="LicenceError"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                        Text="That key isn't valid."
+                                        Visibility="Collapsed" />
+                                    <Button
+                                        HorizontalAlignment="Right"
+                                        Click="OnLicenceApplyClick"
+                                        Content="Apply"
+                                        Style="{StaticResource AccentButtonStyle}" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>
