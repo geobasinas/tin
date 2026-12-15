@@ -25,6 +25,14 @@ public static class DocumentMerger
             // A list renamed in Tin keeps its id, so it is still the same list.
             if (mineList is null && baseList is not null) mineList = mine.Lists.Find(l => l.Id == baseList.Id);
             if (baseList is not null && mineList is null) continue; // deleted in Tin
+
+            // Tin renamed a list to a name that was also created on disk: one name, so one list.
+            var existing = mineList is null ? -1 : result.FindIndex(l => l.Id == mineList.Id);
+            if (existing >= 0)
+            {
+                result[existing] = result[existing] with { Items = result[existing].Items.AddRange(their.Items) };
+                continue;
+            }
             result.Add(MergeList(baseList, mineList, their));
         }
 

@@ -139,4 +139,17 @@ public class ExternalChangeTests
         Assert.True(File.Exists(manual));
         Assert.Equal(2, Directory.GetFiles(Path.Combine(temp.Path, "backups")).Length);
     }
+
+    [Fact]
+    public void A_rename_that_collides_with_a_list_created_on_disk_gives_one_list()
+    {
+        var baseDoc = new TinDocument([TinList.Create("Old", [TinItem.Create("a")])]);
+        var mine = new TinDocument([baseDoc.Lists[0] with { Name = "New" }]);
+        var theirs = MarkdownSerializer.Parse("## Old\n\n- [ ] a\n\n## New\n\n- [ ] b\n");
+
+        var merged = DocumentMerger.Merge(baseDoc, mine, theirs);
+
+        Assert.Equal(["New"], merged.Lists.Select(l => l.Name));
+        Assert.Equal(["a", "b"], Texts(merged));
+    }
 }
