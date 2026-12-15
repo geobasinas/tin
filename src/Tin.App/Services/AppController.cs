@@ -39,6 +39,7 @@ internal sealed class AppController : IPanelHost, IDisposable
         _panelViewModel = new PanelViewModel(_notes, Settings, SaveSettings);
         _panel = new PanelWindow(_panelViewModel, _notes, this);
 
+        ClipboardSnapshot.Owner = _panel.Handle();
         _messages = new WindowMessageHook(_panel.Handle());
         _keyboard = new KeyboardHook(new DoubleShiftDetector(Settings.DoubleShiftInterval), () => _dispatcher.TryEnqueue(DispatcherQueuePriority.High, OnTrigger));
         _hotkey = new GlobalHotkey(_messages, OnTrigger);

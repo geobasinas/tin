@@ -127,11 +127,14 @@ internal sealed unsafe class ClipboardSnapshot
             or 0x0080 or 0x0082 or 0x0083 or 0x008E   // owner display and DSP handle formats
             or >= 0x0300 and <= 0x03FF;               // CF_GDIOBJFIRST..LAST
 
+    /// <summary>The window that owns clipboard data Tin places. Windows requires an owner to set data after emptying.</summary>
+    public static HWND Owner { get; set; }
+
     private static bool Open()
     {
         for (var attempt = 0; attempt < 10; attempt++)
         {
-            if (PInvoke.OpenClipboard(default)) return true;
+            if (PInvoke.OpenClipboard(Owner)) return true;
             Thread.Sleep(10); // another program has it open for a moment
         }
         return false;

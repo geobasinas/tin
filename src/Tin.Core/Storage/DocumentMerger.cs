@@ -22,13 +22,15 @@ public static class DocumentMerger
         {
             baseLists.TryGetValue(their.Name, out var baseList);
             mineLists.TryGetValue(their.Name, out var mineList);
+            // A list renamed in Tin keeps its id, so it is still the same list.
+            if (mineList is null && baseList is not null) mineList = mine.Lists.Find(l => l.Id == baseList.Id);
             if (baseList is not null && mineList is null) continue; // deleted in Tin
             result.Add(MergeList(baseList, mineList, their));
         }
 
         foreach (var my in mine.Lists)
         {
-            if (result.Any(l => comparer.Equals(l.Name, my.Name))) continue;
+            if (result.Any(l => l.Id == my.Id || comparer.Equals(l.Name, my.Name))) continue;
             if (!baseLists.ContainsKey(my.Name)) result.Add(my); // created in Tin
         }
 
@@ -70,7 +72,8 @@ public static class DocumentMerger
             merged.Insert(Math.Min(i, merged.Count), item);
         }
 
-        return new TinList(mineList.Id, their.Name, merged.ToImmutableList());
+        var renamedInTin = baseList is not null && !string.Equals(baseList.Name, mineList.Name, StringComparison.OrdinalIgnoreCase);
+        return new TinList(mineList.Id, renamedInTin ? mineList.Name : their.Name, merged.ToImmutableList());
     }
 
     private static Key K(TinItem item) => new(item.Text, item.Done);

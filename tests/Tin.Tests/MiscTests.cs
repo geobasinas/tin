@@ -88,5 +88,7 @@ public class MiscTests
         Assert.False(UpdateChecker.Parse("""{ "version": "1.0.0", "url": "http://insecure" }""", new Version(1, 1, 0))!.IsNewer);
         Assert.Null(UpdateChecker.Parse("""{ "version": "1.0.0", "url": "http://insecure" }""", new Version(1, 1, 0))!.DownloadPage);
         Assert.Null(UpdateChecker.Parse("<html>", new Version(1, 0)));
+        Assert.Null(UpdateChecker.Parse("""{ "version": 2 }""", new Version(1, 0)));
+        Assert.Null(UpdateChecker.Parse("""{ "version": "2.0", "url": { } }""", new Version(1, 0))!.DownloadPage);
     }
 }

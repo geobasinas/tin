@@ -33,7 +33,12 @@ public sealed class BackupManager(TimeProvider? time = null, int keep = 10, Time
         File.Copy(notesPath, target);
         _last = now;
 
+        // Only files with Tin's own timestamp pattern count, so a copy the user put here is never deleted.
+        var own = new System.Text.RegularExpressions.Regex(
+            $@"^{System.Text.RegularExpressions.Regex.Escape(stem)}-\d{{8}}-\d{{6}}(-\d+)?{System.Text.RegularExpressions.Regex.Escape(extension)}$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         var old = Directory.GetFiles(directory, $"{stem}-*{extension}")
+            .Where(f => own.IsMatch(Path.GetFileName(f)))
             .OrderByDescending(Path.GetFileName, StringComparer.Ordinal)
             .Skip(Keep);
         foreach (var file in old)

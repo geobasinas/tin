@@ -106,6 +106,8 @@ internal sealed partial class PanelWindow : Window
         if (!IsOpen) return;
         IsOpen = false;
         CommitEditing();
+        // Closing by anything other than Escape keeps what was being typed rather than lose it.
+        if (!restoreFocus && _mode == HeaderMode.List && !string.IsNullOrWhiteSpace(NewItemBox.Text)) _vm.Add(NewItemBox.Text);
         AppWindow.Hide();
         if (restoreFocus && _host.RestoreFocusOnClose && _origin is { } origin) NativeWindow.Activate(origin.Window);
     }
@@ -113,8 +115,6 @@ internal sealed partial class PanelWindow : Window
     private void OnActivated(object sender, WindowActivatedEventArgs e)
     {
         if (e.WindowActivationState != WindowActivationState.Deactivated || !IsOpen) return;
-        // The user clicked away. Keep what they were typing rather than lose it.
-        if (_mode == HeaderMode.List && !string.IsNullOrWhiteSpace(NewItemBox.Text)) _vm.Add(NewItemBox.Text);
         HidePanel(restoreFocus: false);
     }
 

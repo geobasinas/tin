@@ -155,8 +155,11 @@ public sealed class DocumentEditor(TinDocument document)
         return true;
     }
 
-    /// <summary>Replaces the document with one read from disk. Undo history is kept unless asked otherwise.</summary>
-    public void LoadExternal(TinDocument document, bool resetHistory = false)
+    /// <summary>
+    /// Replaces the document with one read from disk. Undo history is cleared, because its
+    /// snapshots predate the external edit and undoing to one would silently drop that edit.
+    /// </summary>
+    public void LoadExternal(TinDocument document, bool resetHistory = true)
     {
         if (resetHistory) _history.Clear();
         Document = document.Lists.Count > 0 ? document : TinDocument.CreateDefault();

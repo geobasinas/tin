@@ -96,4 +96,47 @@ public class ExternalChangeTests
 
         Assert.Same(changed.Task, await Task.WhenAny(changed.Task, Task.Delay(TimeSpan.FromSeconds(5))));
     }
+
+    [Fact]
+    public void A_list_renamed_in_tin_keeps_notes_added_to_it_on_disk()
+    {
+        var baseDoc = new TinDocument([TinList.Create("Old", [TinItem.Create("a")])]);
+        var mine = new TinDocument([baseDoc.Lists[0] with { Name = "New" }]);
+        var theirs = MarkdownSerializer.Parse("## Old\n\n- [ ] a\n- [ ] added on disk\n");
+
+        var merged = DocumentMerger.Merge(baseDoc, mine, theirs);
+
+        Assert.Equal(["New"], merged.Lists.Select(l => l.Name));
+        Assert.Equal(["a", "added on disk"], Texts(merged));
+    }
+
+    [Fact]
+    public void Undo_cannot_drop_an_external_edit()
+    {
+        var editor = new Tin.Core.Editing.DocumentEditor(TinDocument.CreateDefault());
+        editor.AddItem(editor.Document.Lists[0].Id, "mine");
+        var external = editor.Document.ReplaceList(editor.Document.Lists[0] with { Items = editor.Document.Lists[0].Items.Add(TinItem.Create("theirs")) });
+        editor.LoadExternal(external);
+        Assert.False(editor.Undo());
+        Assert.Equal(["mine", "theirs"], Texts(editor.Document));
+    }
+
+    [Fact]
+    public void Backup_cleanup_leaves_files_tin_did_not_create()
+    {
+        using var temp = new TempFolder();
+        var clock = new FakeClock(new DateTimeOffset(2026, 1, 1, 9, 0, 0, TimeSpan.Zero));
+        var store = new DocumentStore(temp.File("Tin.md"), new BackupManager(clock, keep: 1, minInterval: TimeSpan.Zero));
+        var document = store.Load();
+        Directory.CreateDirectory(Path.Combine(temp.Path, "backups"));
+        var manual = Path.Combine(temp.Path, "backups", "Tin-archive.md");
+        File.WriteAllText(manual, "keep me");
+        for (var i = 0; i < 3; i++)
+        {
+            document = store.Save(With(document, TinItem.Create("item " + i)));
+            clock.Now += TimeSpan.FromMinutes(1);
+        }
+        Assert.True(File.Exists(manual));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(temp.Path, "backups")).Length);
+    }
 }

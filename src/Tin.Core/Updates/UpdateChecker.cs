@@ -13,7 +13,9 @@ public static class UpdateChecker
 {
     public static async Task<UpdateInfo?> CheckAsync(Uri manifest, Version current, HttpMessageHandler? handler = null, CancellationToken cancellation = default)
     {
-        using var client = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        // Redirects are not followed: only the configured address is ever contacted.
+        using var ownHandler = handler is null ? new HttpClientHandler { AllowAutoRedirect = false } : null;
+        using var client = new HttpClient(handler ?? ownHandler!, disposeHandler: false);
         client.Timeout = TimeSpan.FromSeconds(10);
         using var response = await client.GetAsync(manifest, cancellation).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -28,9 +30,9 @@ public static class UpdateChecker
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var v)) return null;
-            if (!Version.TryParse(v.GetString()?.TrimStart('v', 'V'), out var latest)) return null;
+            if (v.ValueKind != JsonValueKind.String || !Version.TryParse(v.GetString()?.TrimStart('v', 'V'), out var latest)) return null;
             Uri? page = null;
-            if (root.TryGetProperty("url", out var u) && Uri.TryCreate(u.GetString(), UriKind.Absolute, out var parsed) && parsed.Scheme == Uri.UriSchemeHttps)
+            if (root.TryGetProperty("url", out var u) && u.ValueKind == JsonValueKind.String && Uri.TryCreate(u.GetString(), UriKind.Absolute, out var parsed) && parsed.Scheme == Uri.UriSchemeHttps)
                 page = parsed;
             return new UpdateInfo(latest, page, latest > current);
         }
