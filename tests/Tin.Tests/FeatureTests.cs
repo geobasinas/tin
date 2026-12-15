@@ -105,6 +105,37 @@ public class FeatureTests
     }
 
     [Fact]
+    public void A_pin_made_in_Tin_survives_a_merge_with_an_external_edit()
+    {
+        var a = TinItem.Create("a");
+        var b = TinItem.Create("b", pinned: true);
+        var @base = new TinDocument([TinList.Create("Inbox", [a, b])]);
+        var mine = @base.ReplaceList(@base.Lists[0] with { Items = [a with { Pinned = true }, b with { Pinned = false }] });
+        var theirs = MarkdownSerializer.Parse(MarkdownSerializer.Serialize(@base).Replace("- [ ] a", "- [ ] new\n- [ ] a"));
+
+        var merged = DocumentMerger.Merge(@base, mine, theirs).Lists[0].Items;
+
+        Assert.Equal(["new", "a", "b"], merged.Select(i => i.Text));
+        Assert.Equal([false, true, false], merged.Select(i => i.Pinned));
+    }
+
+    [Fact]
+    public void Link_targets_keep_parentheses_and_are_decoded_once()
+    {
+        var wiki = LinkFinder.Split("[Tin](https://en.wikipedia.org/wiki/Tin_(element)) ok");
+        Assert.Equal("https://en.wikipedia.org/wiki/Tin_(element)", wiki[0].Link!.ToString());
+        Assert.Equal(" ok", wiki[1].Text);
+
+        using var temp = new TempFolder();
+        var notes = temp.File("Tin.md");
+        var folder = Path.Combine(temp.Path, "100%20 done");
+        Directory.CreateDirectory(folder);
+        Assert.Equal(folder, AttachmentStore.Resolve(notes, LinkFinder.FirstAttachment(AttachmentStore.ImportFile(notes, folder))!));
+        Assert.Equal(Path.Combine(temp.Path, "attachments", "a b.png"), AttachmentStore.Resolve(notes, "attachments/a%20b.png"));
+        Assert.Equal(@"C:\attachments\a.png", AttachmentStore.Resolve(@"C:\Tin.md", "attachments/a.png"));
+    }
+
+    [Fact]
     public void Links_cannot_resolve_outside_the_notes_folder_and_web_links_stay_web_links()
     {
         using var temp = new TempFolder();
