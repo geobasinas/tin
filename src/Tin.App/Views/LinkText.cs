@@ -54,8 +54,8 @@ public static class LinkText
             }
             else block.Inlines.Add(new Run { Text = segment.Text });
         }
-        // An item that is only an image needs no empty text line above the thumbnail.
-        var onlyImage = shownImage && segments.All(s => s.IsImage || string.IsNullOrWhiteSpace(s.Text));
+        // An item that is only the image shown as a thumbnail needs no empty text line above it.
+        var onlyImage = shownImage && block.Inlines.All(i => i is Run run && string.IsNullOrWhiteSpace(run.Text));
         block.Tag = onlyImage ? "image-only" : null;
         block.MaxHeight = onlyImage ? 0 : double.PositiveInfinity;
     }
