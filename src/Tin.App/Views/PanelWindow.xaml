@@ -1,0 +1,247 @@
+<Window
+    x:Class="Tin.Views.PanelWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Tin.Views"
+    xmlns:vm="using:Tin.ViewModels"
+    Title="Tin">
+
+    <Grid x:Name="Root" PreviewKeyDown="OnPreviewKeyDown">
+        <Grid.Resources>
+            <DataTemplate x:Key="ItemTemplate" x:DataType="vm:RowViewModel">
+                <Grid
+                    Padding="0,5"
+                    Background="Transparent"
+                    ColumnSpacing="8"
+                    DoubleTapped="OnRowDoubleTapped"
+                    PointerEntered="OnRowPointerEntered"
+                    PointerExited="OnRowPointerExited">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox
+                        MinWidth="0"
+                        MinHeight="0"
+                        Padding="0"
+                        VerticalAlignment="Top"
+                        AutomationProperties.Name="Done"
+                        Click="OnRowCheckClick"
+                        IsChecked="{x:Bind Done, Mode=OneWay}"
+                        IsTabStop="False" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock
+                            local:LinkText.Text="{x:Bind Text, Mode=OneWay}"
+                            MaxLines="{x:Bind MaxLines, Mode=OneWay}"
+                            Opacity="{x:Bind TextOpacity, Mode=OneWay}"
+                            TextDecorations="{x:Bind Decorations, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind IsNotEditing, Mode=OneWay}" />
+                        <Image
+                            MaxWidth="320"
+                            MaxHeight="160"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Attached image"
+                            Source="{x:Bind local:LinkText.ToImage(ImagePath), Mode=OneWay}"
+                            Stretch="Uniform"
+                            Visibility="{x:Bind HasImage, Mode=OneWay}" />
+                        <TextBox
+                            AcceptsReturn="True"
+                            AutomationProperties.Name="Edit item"
+                            LostFocus="OnEditLostFocus"
+                            MaxHeight="240"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind IsEditing, Mode=OneWay}" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            MaxLines="1"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind Source, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="{x:Bind ShowSource, Mode=OneWay}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal">
+                    <FontIcon
+                        Height="28"
+                        Margin="0,0,4,0"
+                        AutomationProperties.Name="Pinned"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE718;"
+                        Visibility="{x:Bind ShowPin, Mode=OneWay}" />
+                    <StackPanel
+                        IsHitTestVisible="{x:Bind ShowActions, Mode=OneWay}"
+                        Opacity="{x:Bind ActionsOpacity, Mode=OneWay}"
+                        Orientation="Horizontal">
+                        <Button
+                            AutomationProperties.Name="Pin"
+                            Click="OnRowPinClick"
+                            Content="&#xE718;"
+                            IsTabStop="False"
+                            Style="{StaticResource IconButtonStyle}"
+                            ToolTipService.ToolTip="Pin (Ctrl+P)" />
+                        <Button
+                            AutomationProperties.Name="Copy"
+                            Click="OnRowCopyClick"
+                            Content="&#xE8C8;"
+                            IsTabStop="False"
+                            Style="{StaticResource IconButtonStyle}"
+                            ToolTipService.ToolTip="Copy (Ctrl+C)" />
+                        <Button
+                            AutomationProperties.Name="Paste into previous app"
+                            Click="OnRowPasteClick"
+                            Content="&#xE77F;"
+                            IsTabStop="False"
+                            Style="{StaticResource IconButtonStyle}"
+                            ToolTipService.ToolTip="Paste into previous app (Ctrl+Shift+V)" />
+                        <Button
+                            AutomationProperties.Name="Delete"
+                            Click="OnRowDeleteClick"
+                            Content="&#xE74D;"
+                            IsTabStop="False"
+                            Style="{StaticResource IconButtonStyle}"
+                            ToolTipService.ToolTip="Delete (Del)" />
+                    </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="DoneHeaderTemplate" x:DataType="vm:RowViewModel">
+                <Grid Background="Transparent" ColumnSpacing="8" Tapped="OnDoneHeaderTapped">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontSize="10" Glyph="{x:Bind Chevron, Mode=OneWay}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Done" />
+                        <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind CountText, Mode=OneWay}" />
+                    </StackPanel>
+                    <HyperlinkButton
+                        Grid.Column="2"
+                        Padding="8,2"
+                        AutomationProperties.Name="Clear done items"
+                        Click="OnClearDoneClick"
+                        Content="Clear"
+                        IsTabStop="False"
+                        ToolTipService.ToolTip="Clear done items (Ctrl+Shift+Del)" />
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="GroupHeaderTemplate" x:DataType="vm:RowViewModel">
+                <TextBlock
+                    Margin="0,6,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind Text, Mode=OneWay}" />
+            </DataTemplate>
+
+            <local:RowTemplateSelector
+                x:Key="RowSelector"
+                DoneHeader="{StaticResource DoneHeaderTemplate}"
+                GroupHeader="{StaticResource GroupHeaderTemplate}"
+                Item="{StaticResource ItemTemplate}" />
+        </Grid.Resources>
+
+        <!-- Only shown where Mica is unavailable. -->
+        <Border x:Name="FallbackBackground" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed" />
+
+        <StackPanel x:Name="Layout" VerticalAlignment="Top" SizeChanged="OnLayoutSizeChanged">
+            <Grid Padding="8,6,6,2" ColumnSpacing="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    x:Name="ListButton"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.Name="Lists"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="Lists (Ctrl+L)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="ListName" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <FontIcon FontSize="10" Glyph="&#xE70D;" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="ListMenu" Opening="OnListMenuOpening" Placement="BottomEdgeAlignedLeft" />
+                    </Button.Flyout>
+                </Button>
+                <TextBox
+                    x:Name="HeaderBox"
+                    Margin="4,0,4,0"
+                    TextChanged="OnHeaderTextChanged"
+                    Visibility="Collapsed" />
+                <Button
+                    x:Name="SearchButton"
+                    Grid.Column="1"
+                    Width="32"
+                    Height="32"
+                    AutomationProperties.Name="Search"
+                    Click="OnSearchClick"
+                    Content="&#xE721;"
+                    Style="{StaticResource IconButtonStyle}"
+                    ToolTipService.ToolTip="Search (Ctrl+F)" />
+                <Button
+                    x:Name="SettingsButton"
+                    Grid.Column="2"
+                    Width="32"
+                    Height="32"
+                    AutomationProperties.Name="Settings"
+                    Click="OnSettingsClick"
+                    Content="&#xE713;"
+                    Style="{StaticResource IconButtonStyle}"
+                    ToolTipService.ToolTip="Settings (Ctrl+,)" />
+            </Grid>
+
+            <TextBox
+                x:Name="NewItemBox"
+                Margin="12,4,12,6"
+                MaxHeight="200"
+                AcceptsReturn="True"
+                AutomationProperties.Name="New item"
+                PlaceholderText="New item"
+                TextWrapping="Wrap" />
+
+            <ListView
+                x:Name="List"
+                MaxHeight="440"
+                Padding="0,0,0,6"
+                AllowDrop="True"
+                AutomationProperties.Name="Items"
+                CanDragItems="True"
+                CanReorderItems="True"
+                ContainerContentChanging="OnContainerContentChanging"
+                DragItemsCompleted="OnDragItemsCompleted"
+                DragItemsStarting="OnDragItemsStarting"
+                ItemTemplateSelector="{StaticResource RowSelector}"
+                SelectionChanged="OnSelectionChanged"
+                SelectionMode="Extended">
+                <ListView.ItemContainerStyle>
+                    <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="12,0,6,0" />
+                        <Setter Property="MinHeight" Value="32" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+            </ListView>
+
+            <TextBlock
+                x:Name="EmptyText"
+                Margin="0,10,0,22"
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                Visibility="Collapsed" />
+
+            <InfoBar
+                x:Name="SaveErrorBar"
+                Title="Couldn't save"
+                IsClosable="False"
+                IsOpen="False"
+                Severity="Error" />
+        </StackPanel>
+    </Grid>
+</Window>

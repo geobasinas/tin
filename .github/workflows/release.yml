@@ -1,0 +1,64 @@
+name: Release
+
+# Push a tag such as v1.2.0 to build both architectures, run the tests and publish a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test tests/Tin.Tests -c Release
+
+  package:
+    needs: test
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Package ${{ matrix.arch }}
+        shell: pwsh
+        env:
+          # Optional repository variable: the one address the in-app update check may contact.
+          TIN_UPDATE_URL: ${{ vars.TIN_UPDATE_URL }}
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          ./build/package.ps1 -Arch ${{ matrix.arch }} -Version $version -UpdateUrl "$env:TIN_UPDATE_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.arch }}
+          path: artifacts/installer/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create '${{ github.ref_name }}' (Get-ChildItem dist/*.exe) install.ps1 --title '${{ github.ref_name }}' --generate-notes
